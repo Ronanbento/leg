@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Monitoramento Legislativo FNP</title>
+    <meta name="description" content="Painel de monitoramento legislativo da Frente Nacional de Prefeitos">
+    <base target="_top">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'fnp-blue': '#1A4B8F',
+                        'fnp-green': '#1E883E',
+                        'fnp-yellow': '#FFC72C',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #f5f7fa 0%, #e4e9f0 100%);
+            min-height: 100vh;
+        }
+
+        .card {
+            transition: all 0.25s ease;
+            border-left: 4px solid #1A4B8F;
+        }
+
+        .card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 12px 24px -8px rgba(26, 75, 143, 0.18);
+        }
+
+        .card.urgente {
+            border-left: 4px solid #dc2626;
+            animation: urgentePulse 3s infinite;
+        }
+
+        @keyframes urgentePulse {
+
+            0%,
+            100% {
+                box-shadow: 0 0 0 0 rgba(220, 38, 38, 0);
+            }
+
+            50% {
+                box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.1);
+            }
+        }
+
+        .tag-alta {
+            background: linear-gradient(135deg, #dc2626, #b91c1c);
+            color: white;
+        }
+
+        .tag-media {
+            background: linear-gradient(135deg, #f59e0b, #d97706);
+            color: white;
+        }
+
+        .tag-baixa {
+            background: linear-gradient(135deg, #16a34a, #15803d);
+            color: white;
+        }
+
+        .tag-vitoria {
+            background: linear-gradient(135deg, #FFC72C, #eab308);
+            color: #1A4B8F;
+            font-weight: 700;
+        }
+
+        .tag-urgente {
+            background: linear-gradient(135deg, #dc2626, #991b1b);
+            color: white;
+            animation: pulse 2s infinite;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.7;
+            }
+        }
+
+        .badge-pauta {
+            background: #fef2f2;
+            color: #dc2626;
+            border: 1px solid #fecaca;
+        }
+
+        .badge-parada {
+            background: #fefce8;
+            color: #a16207;
+            border: 1px solid #fef08a;
+            font-size: 10px;
+        }
+
+        .loader {
+            border: 4px solid #e5e7eb;
+            border-top: 4px solid #1A4B8F;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 0.8s linear infinite;
+            margin: 40px auto;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .modal-overlay {
+            backdrop-filter: blur(4px);
+        }
+
+        .stat-card {
+            background: white;
+            border-radius: 12px;
+            padding: 16px 20px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+        }
+
+        .theme-btn {
+            transition: all 0.15s;
+            cursor: pointer;
+        }
+
+        .theme-btn:hover {
+            transform: scale(1.03);
+        }
+
+        .theme-btn.active {
+            box-shadow: 0 0 0 2px #1A4B8F;
+            background: #1A4B8F !important;
+            color: white !important;
+        }
+
+        .news-item {
+            transition: background 0.15s;
+            display: block;
+            text-decoration: none;
+        }
+
+        .news-item:hover {
+            background: #f8fafc;
+        }
+
+        .fnp-search-box {
+            background: linear-gradient(135deg, #1A4B8F, #0d3a6f);
+        }
+    </style>
+</head>
+
+<body class="text-gray-800">
+
+    
+    <header class="bg-white/80 backdrop-blur-md border-b border-gray-200 shadow-sm sticky top-0 z-20">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <img src="https://fnp.org.br/images/logo.png" alt="FNP" class="h-10 w-auto"
+                    onerror="this.style.display='none'">
+                <div>
+                    <h1 class="font-bold text-fnp-blue text-lg leading-tight">Monitoramento Legislativo</h1>
+                    <p class="text-xs text-gray-400">Frente Nacional de Prefeitos</p>
+                </div>
+            </div>
+            <div class="flex gap-2">
+                <button onclick="toggleFnpSearch()" id="btn-fnp"
+                    class="px-3 py-2 bg-fnp-green text-white rounded-lg hover:bg-opacity-90 transition text-sm font-medium">
+                    🔍 Busca FNP
+                </button>
+                <button onclick="loadData()" id="btn-refresh"
+                    class="px-3 py-2 bg-fnp-blue text-white rounded-lg hover:bg-opacity-90 transition text-sm font-medium">
+                    🔄 Atualizar
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 py-6">
+
+        
+        <div id="fnp-search-panel" class="fnp-search-box rounded-xl p-5 mb-5 hidden relative">
+            <button onclick="toggleFnpSearch()"
+                class="absolute top-3 right-3 text-white/60 hover:text-white text-xl leading-none">&times;</button>
+            <h3 class="text-white font-bold text-sm mb-3">🔍 Buscar Notícias no site da FNP</h3>
+            <div class="flex gap-2 flex-wrap">
+                <input type="text" id="fnp-keyword"
+                    placeholder="Palavra-chave (ex: reforma tributária, segurança pública...)"
+                    class="flex-1 min-w-[200px] p-2.5 rounded-lg text-sm border-0 focus:outline-none">
+                <select id="fnp-period" title="Período de busca" class="p-2.5 rounded-lg text-sm border-0">
+                    <option value="">Qualquer período</option>
+                    <option value="7">Última semana</option>
+                    <option value="30">Último mês</option>
+                    <option value="90">Últimos 3 meses</option>
+                    <option value="180">Últimos 6 meses</option>
+                    <option value="365">Último ano</option>
+                </select>
+                <button onclick="searchFnpNews()"
+                    class="px-4 py-2.5 bg-fnp-yellow text-fnp-blue rounded-lg font-bold text-sm hover:bg-yellow-300 transition">
+                    Buscar
+                </button>
+            </div>
+            <div id="fnp-results" class="mt-4 hidden">
+                <div id="fnp-results-list" class="space-y-2 max-h-80 overflow-y-auto"></div>
+            </div>
+        </div>
+
+        
+        <div id="stats" class="grid grid-cols-2 md:grid-cols-5 gap-3 mb-5 hidden">
+            <div class="stat-card">
+                <p class="text-xs text-gray-500 uppercase font-medium">Total</p>
+                <p id="stat-total" class="text-2xl font-bold text-fnp-blue">0</p>
+            </div>
+            <div class="stat-card">
+                <p class="text-xs text-gray-500 uppercase font-medium">Na Pauta</p>
+                <p id="stat-pauta" class="text-2xl font-bold text-red-600">0</p>
+            </div>
+            <div class="stat-card">
+                <p class="text-xs text-gray-500 uppercase font-medium">🔥 Urgentes</p>
+                <p id="stat-urgente" class="text-2xl font-bold text-red-700">0</p>
+            </div>
+            <div class="stat-card">
+                <p class="text-xs text-gray-500 uppercase font-medium">Alta Prioridade</p>
+                <p id="stat-alta" class="text-2xl font-bold text-orange-500">0</p>
+            </div>
+            <div class="stat-card">
+                <p class="text-xs text-gray-500 uppercase font-medium">Com Relator</p>
+                <p id="stat-relator" class="text-2xl font-bold text-green-600">0</p>
+            </div>
+        </div>
+
+        
+        <div class="mb-5 space-y-3">
+            <input type="text" id="search" placeholder="Buscar por proposição, ementa, status, tema ou prioridade..."
+                class="w-full p-3 bg-white border border-gray-200 rounded-xl shadow-sm focus:border-fnp-blue focus:outline-none text-sm"
+                oninput="handleSearch()">
+            <div id="theme-bar" class="flex flex-wrap gap-2"></div>
+        </div>
+
+        
+        <div id="loader" class="loader"></div>
+
+        
+        <div id="grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 hidden"></div>
+
+        <div id="no-results" class="hidden text-center text-gray-400 mt-16">
+            <p class="text-lg">Nenhuma proposição encontrada.</p>
+        </div>
+    </main>
+
+    
+    <div id="modal" class="fixed inset-0 bg-black/40 modal-overlay hidden items-center justify-center z-50 p-4"
+        onclick="closeModal()">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-3xl w-full max-h-[90vh] overflow-y-auto"
+            onclick="event.stopPropagation()">
+            <div class="p-6">
+                <div class="flex justify-between items-start mb-4">
+                    <div>
+                        <h2 id="modal-title" class="text-xl font-bold text-fnp-blue"></h2>
+                        <div id="modal-tags" class="flex gap-2 mt-2 flex-wrap"></div>
+                    </div>
+                    <button onclick="closeModal()"
+                        class="text-gray-400 hover:text-gray-600 text-2xl leading-none">&times;</button>
+                </div>
+
+                <div class="space-y-4">
+                    <div class="bg-gray-50 p-4 rounded-lg border border-gray-100">
+                        <p class="text-xs font-bold text-gray-400 uppercase mb-1">Ementa / Resumo</p>
+                        <p id="modal-ementa" class="text-gray-700 text-sm leading-relaxed"></p>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <p class="text-xs font-bold text-gray-400 uppercase">Status da Tramitação</p>
+                            <p id="modal-status" class="font-medium text-sm mt-1"></p>
+                        </div>
+                        <div>
+                            <p class="text-xs font-bold text-gray-400 uppercase">Local</p>
+                            <p id="modal-local" class="text-sm mt-1"></p>
+                        </div>
+                        <div>
+                            <p class="text-xs font-bold text-gray-400 uppercase">Pauta / Agenda</p>
+                            <p id="modal-pauta" class="text-sm mt-1"></p>
+                        </div>
+                        <div>
+                            <p class="text-xs font-bold text-gray-400 uppercase">Tema</p>
+                            <p id="modal-tema" class="text-sm mt-1"></p>
+                        </div>
+                    </div>
+
+                    <div>
+                        <p class="text-xs font-bold text-gray-400 uppercase">Próximos Eventos / Ações Esperadas</p>
+                        <p id="modal-proximos" class="text-sm text-gray-700 mt-1"></p>
+                    </div>
+                    <div>
+                        <p class="text-xs font-bold text-gray-400 uppercase">Interlocutores Estratégicos</p>
+                        <p id="modal-interlocutores" class="text-sm text-gray-700 mt-1"></p>
+                    </div>
+                    <div>
+                        <p class="text-xs font-bold text-gray-400 uppercase">Última Movimentação</p>
+                        <p id="modal-ultima" class="text-sm text-gray-600 mt-1"></p>
+                    </div>
+
+                    <div id="modal-posicionamento-box" class="hidden">
+                        <p class="text-xs font-bold text-gray-400 uppercase">Posicionamento da FNP</p>
+                        <p id="modal-posicionamento" class="text-sm text-gray-700 mt-1"></p>
+                    </div>
+
+                    
+                    <div id="modal-noticias-box" class="border-t pt-4 mt-4">
+                        <p class="text-xs font-bold text-fnp-blue uppercase mb-2">📰 Notícias Relacionadas</p>
+                        <div id="modal-noticias" class="space-y-2"></div>
+                    </div>
+
+                    
+                    <div id="modal-conselhos-box" class="border-t pt-4 mt-4 hidden">
+                        <p class="text-xs font-bold text-fnp-blue uppercase mb-2">🏛️ Monitoramento de Conselhos</p>
+                        <div id="modal-conselhos" class="space-y-2"></div>
+                    </div>
+
+                    
+                    <div id="modal-link-box" class="pt-4 border-t mt-4">
+                        <a id="modal-link" href="#" target="_blank"
+                            class="inline-flex items-center gap-1 px-4 py-2 bg-fnp-blue text-white rounded-lg text-sm font-medium hover:bg-opacity-90 transition">
+                            🔗 Ver Tramitação Oficial →
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        var allData = [];
+        var activeTheme = '';
+
+        var THEME_MAP = {
+            'Tributário / Fiscal': ['tributár', 'fiscal', 'iss', 'icms', 'imposto', 'tribut', 'cofins', 'pis', 'reforma tributária', 'fpm'],
+            'Educação': ['educaç', 'ensino', 'escola', 'fundeb', 'magistério', 'professor'],
+            'Saúde': ['saúde', 'sus', 'saneamento', 'vacinaç', 'hospital', 'cosip'],
+            'Segurança': ['segurança', 'seguranca', 'polícia', 'guarda', 'crime', 'penal'],
+            'Meio Ambiente': ['meio ambiente', 'ambiental', 'clima', 'resíduo', 'sustentáv'],
+            'Administração': ['administra', 'servidor', 'funcional', 'licitaç', 'reforma administrativa', 'gestão pública'],
+            'Finanças': ['finanças', 'financ', 'orçament', 'dívida', 'crédito', 'tesouro', 'código civil'],
+            'Social': ['social', 'assistência', 'idoso', 'criança', 'habitaç', 'moradia'],
+            'Tecnologia': ['inteligência artificial', 'digital', 'dados', 'fake news', 'plataforma', 'tecnolog'],
+            'Trabalho': ['trabalh', 'emprego', 'previdência', 'aposentadoria', 'clt']
+        };
+
+        function loadData() {
+            document.getElementById('loader').classList.remove('hidden');
+            document.getElementById('grid').innerHTML = '';
+            document.getElementById('stats').classList.add('hidden');
+            google.script.run
+                .withSuccessHandler(function (data) {
+                    console.log('[FNP] Dados recebidos:', data ? data.length + ' itens' : 'NULL/undefined', typeof data);
+                    allData = data || [];
+                    if (allData.length === 0 && data === null) {
+                        console.error('[FNP] ATENÇÃO: servidor retornou null - possível erro de serialização');
+                    }
+                    buildThemeBar();
+                    render(allData);
+                    updateStats(allData);
+                    document.getElementById('loader').classList.add('hidden');
+                    document.getElementById('grid').classList.remove('hidden');
+                    document.getElementById('stats').classList.remove('hidden');
+                })
+                .withFailureHandler(function (err) {
+                    console.error('[FNP] Erro ao carregar:', err);
+                    document.getElementById('no-results').classList.remove('hidden');
+                    document.getElementById('no-results').innerHTML = '<p class="text-lg text-red-500">❌ Erro ao carregar dados: ' + (err.message || err) + '</p>';
+                    document.getElementById('loader').classList.add('hidden');
+                })
+                .getSheetData();
+        }
+
+        
+        function toggleFnpSearch() {
+            document.getElementById('fnp-search-panel').classList.toggle('hidden');
+        }
+
+        function searchFnpNews() {
+            var keyword = document.getElementById('fnp-keyword').value.trim();
+            if (!keyword) { alert('Digite uma palavra-chave'); return; }
+            var days = document.getElementById('fnp-period').value;
+            var list = document.getElementById('fnp-results-list');
+            var box = document.getElementById('fnp-results');
+            list.innerHTML = '<div class="loader" style="margin:20px auto"></div>';
+            box.classList.remove('hidden');
+
+            google.script.run
+                .withSuccessHandler(function (results) {
+                    if (!results || results.length === 0) {
+                        list.innerHTML = '<p class="text-white/70 text-sm italic">Nenhuma notícia encontrada para "' + esc(keyword) + '".</p>';
+                        return;
+                    }
+                    var filtered = results;
+                    if (days) {
+                        var cutoff = new Date();
+                        cutoff.setDate(cutoff.getDate() - parseInt(days));
+                        filtered = results.filter(function (r) {
+                            if (!r.pubDate) return true;
+                            var parts = r.pubDate.split('/');
+                            if (parts.length === 3) {
+                                var d = new Date(parts[2] + '-' + parts[1] + '-' + parts[0]);
+                                return !isNaN(d.getTime()) && d >= cutoff;
+                            }
+                            return true;
+                        });
+                    }
+                    filtered.sort(function (a, b) {
+                        var pa = (a.pubDate || '').split('/'), pb = (b.pubDate || '').split('/');
+                        var da = pa.length === 3 ? new Date(pa[2] + '-' + pa[1] + '-' + pa[0]) : new Date(0);
+                        var db = pb.length === 3 ? new Date(pb[2] + '-' + pb[1] + '-' + pb[0]) : new Date(0);
+                        return db - da;
+                    });
+                    if (filtered.length === 0) {
+                        list.innerHTML = '<p class="text-white/70 text-sm italic">Nenhuma notícia no período selecionado.</p>';
+                        return;
+                    }
+                    list.innerHTML = filtered.map(function (n) {
+                        return '<a href="' + esc(n.link) + '" target="_blank" class="block p-3 bg-white/10 hover:bg-white/20 rounded-lg transition">' +
+                            '<div class="flex justify-between items-start gap-2">' +
+                            '<p class="text-white text-sm font-medium leading-snug flex-1">' + esc(n.title || n.titulo) + '</p>' +
+                            '<span class="text-white/60 text-xs whitespace-nowrap">' + esc(n.pubDate || '') + '</span>' +
+                            '</div>' +
+                            '</a>';
+                    }).join('');
+                })
+                .withFailureHandler(function (err) {
+                    list.innerHTML = '<p class="text-red-300 text-sm">Erro: ' + err.message + '</p>';
+                })
+                .searchFnpNews(keyword);
+        }
+
+        
+        function buildThemeBar() {
+            var bar = document.getElementById('theme-bar');
+            bar.innerHTML = '<button class="theme-btn px-3 py-1 rounded-full text-xs font-medium border ' +
+                (!activeTheme ? 'active border-fnp-blue' : 'border-gray-300 bg-white text-gray-600') +
+                '" onclick="filterTheme(\'\')">Todos</button>';
+            Object.keys(THEME_MAP).forEach(function (theme) {
+                var hasItems = allData.some(function (item) { return matchTheme(item, theme); });
+                if (!hasItems) return;
+                var isActive = activeTheme === theme;
+                bar.innerHTML += '<button class="theme-btn px-3 py-1 rounded-full text-xs font-medium border ' +
+                    (isActive ? 'active border-fnp-blue' : 'border-gray-300 bg-white text-gray-600') +
+                    '" onclick="filterTheme(\'' + esc(theme) + '\')">' + esc(theme) + '</button>';
+            });
+        }
+
+        function matchTheme(item, theme) {
+            var kws = THEME_MAP[theme];
+            if (!kws) return false;
+            var txt = [item['Tema'] || '', item['Ementa Resumida'] || '', item['Proposição'] || '', item['Status da Tramitação'] || ''].join(' ').toLowerCase();
+            return kws.some(function (k) { return txt.indexOf(k) > -1; });
+        }
+
+        function filterTheme(theme) { activeTheme = theme; buildThemeBar(); handleSearch(); }
+
+        
+        function updateStats(items) {
+            document.getElementById('stat-total').textContent = items.length;
+            document.getElementById('stat-pauta').textContent = items.filter(function (i) { return isOnPauta(i); }).length;
+            document.getElementById('stat-urgente').textContent = items.filter(function (i) { return isUrgente(i); }).length;
+            document.getElementById('stat-alta').textContent = items.filter(function (i) { return String(i['Prioridade FNP'] || '').toLowerCase().indexOf('alta') > -1; }).length;
+            document.getElementById('stat-relator').textContent = items.filter(function (i) { return String(i['Interlocutores Estratégicos (Relatores, Lideranças, Técnicos)'] || '').indexOf('Relator') > -1; }).length;
+        }
+
+        function isOnPauta(item) { return String(item['Pauta'] || '').toLowerCase().indexOf('sim') > -1; }
+
+        function isUrgente(item) {
+            
+            if (isOnPauta(item)) return true;
+
+            
+            var s = String(item['Status da Tramitação'] || '').toLowerCase();
+            var p = String(item['Próximos Eventos/Ações Esperadas'] || '').toLowerCase();
+            var u = String(item['Última Movimentação'] || '').toLowerCase();
+            var pauta = String(item['Pauta'] || '').toLowerCase();
+            var hasUrgencyTerms = s.indexOf('urgência') > -1 || s.indexOf('art. 155') > -1 || s.indexOf('art.155') > -1 ||
+                p.indexOf('urgência') > -1 || p.indexOf('sessão deliberativa') > -1 || p.indexOf('em deliberação') > -1 ||
+                u.indexOf('sessão deliberativa') > -1 || u.indexOf('discussão') > -1 ||
+                pauta.indexOf('art.155') > -1 || pauta.indexOf('urgência') > -1;
+
+            if (!hasUrgencyTerms) return false;
+
+            
+            if (p.indexOf('sem movimentação há') > -1) return false;
+
+            return true;
+        }
+
+        
+        function render(items) {
+            var container = document.getElementById('grid');
+            container.innerHTML = '';
+            if (items.length === 0) { document.getElementById('no-results').classList.remove('hidden'); return; }
+            document.getElementById('no-results').classList.add('hidden');
+
+            items.sort(function (a, b) {
+                
+                var pa = String(a['Próximos Eventos/Ações Esperadas'] || '').indexOf('Sem movimentação') > -1 ? 1 : 0;
+                var pb = String(b['Próximos Eventos/Ações Esperadas'] || '').indexOf('Sem movimentação') > -1 ? 1 : 0;
+                if (pa !== pb) return pa - pb;
+                
+                var ua = isUrgente(a) ? 0 : 1, ub = isUrgente(b) ? 0 : 1;
+                if (ua !== ub) return ua - ub;
+                
+                var opa = isOnPauta(a) ? 0 : 1, opb = isOnPauta(b) ? 0 : 1;
+                if (opa !== opb) return opa - opb;
+                return prioWeight(a['Prioridade FNP']) - prioWeight(b['Prioridade FNP']);
+            });
+
+            items.forEach(function (item) {
+                var card = document.createElement('div');
+                var urgent = isUrgente(item);
+                var parada = String(item['Próximos Eventos/Ações Esperadas'] || '').indexOf('Sem movimentação') > -1;
+                card.className = 'card bg-white p-5 rounded-xl shadow-sm cursor-pointer' + (urgent ? ' urgente' : '');
+                card.onclick = function () { openModal(item); };
+                var prio = item['Prioridade FNP'] || 'Normal';
+                var onPauta = isOnPauta(item);
+                var tema = item['Tema'] || '';
+                var hasNews = (item._noticias || []).length > 0;
+                var hasConselhos = (item._conselhos || []).length > 0;
+
+                card.innerHTML =
+                    '<div class="flex justify-between items-start mb-3">' +
+                    '<div class="flex gap-2 flex-wrap">' +
+                    '<span class="text-xs font-semibold px-2 py-1 rounded-md ' + getPrioClass(prio) + '">' + esc(prio) + '</span>' +
+                    (urgent ? '<span class="tag-urgente text-xs px-2 py-1 rounded-md">🔥 URGENTE</span>' : '') +
+                    (parada ? '<span class="badge-parada px-2 py-1 rounded-md">⚠️ Parada</span>' : '') +
+                    '</div>' +
+                    (onPauta ? '<span class="badge-pauta text-xs font-bold px-2 py-1 rounded-md">📌 PAUTA</span>' : '') +
+                    '</div>' +
+                    '<h3 class="font-bold text-base text-gray-800 mb-1 leading-tight">' + esc(item['Proposição'] || '') + '</h3>' +
+                    (tema ? '<p class="text-xs text-fnp-blue font-medium mb-2">' + esc(tema) + '</p>' : '') +
+                    '<p class="text-sm text-gray-500 line-clamp-2 mb-3">' + esc(item['Ementa Resumida'] || 'Sem resumo') + '</p>' +
+                    '<div class="text-xs text-gray-400 border-t pt-2 flex justify-between items-center">' +
+                    '<span><b>Status:</b> ' + esc(truncate(item['Status da Tramitação'] || 'N/A', 50)) + '</span>' +
+                    '<span>' +
+                    (hasNews ? '<span class="text-fnp-blue mr-2">📰 ' + (item._noticias || []).length + '</span>' : '') +
+                    (hasConselhos ? '<span class="text-purple-600">🏛 ' + (item._conselhos || []).length + '</span>' : '') +
+                    '</span>' +
+                    '</div>';
+                container.appendChild(card);
+            });
+        }
+
+        
+        function handleSearch() {
+            var q = (document.getElementById('search').value || '').toLowerCase();
+            var filtered = allData.filter(function (item) {
+                if (activeTheme && !matchTheme(item, activeTheme)) return false;
+                if (!q) return true;
+                var allText = Object.keys(item).map(function (k) { return typeof item[k] === 'string' ? item[k] : ''; }).join(' ').toLowerCase();
+                var themeMatch = false;
+                Object.keys(THEME_MAP).forEach(function (t) { if (t.toLowerCase().indexOf(q) > -1 && matchTheme(item, t)) themeMatch = true; });
+                return allText.indexOf(q) > -1 || themeMatch;
+            });
+            render(filtered);
+            updateStats(filtered);
+        }
+
+        
+        var modal = document.getElementById('modal');
+
+        function openModal(item) {
+            document.getElementById('modal-title').innerText = item['Proposição'] || '';
+            document.getElementById('modal-ementa').innerText = item['Ementa Resumida'] || '';
+            document.getElementById('modal-status').innerText = item['Status da Tramitação'] || '';
+            document.getElementById('modal-local').innerText = item['Local'] || '';
+            document.getElementById('modal-tema').innerText = item['Tema'] || 'Não categorizado';
+
+            
+            var tagsEl = document.getElementById('modal-tags');
+            tagsEl.innerHTML = '';
+            var prio = item['Prioridade FNP'] || 'Normal';
+            tagsEl.innerHTML += '<span class="text-xs font-semibold px-2 py-1 rounded-md ' + getPrioClass(prio) + '">' + esc(prio) + '</span>';
+            if (isUrgente(item)) tagsEl.innerHTML += '<span class="tag-urgente text-xs px-2 py-1 rounded-md">🔥 URGENTE</span>';
+            if (isOnPauta(item)) tagsEl.innerHTML += '<span class="badge-pauta text-xs font-bold px-2 py-1 rounded-md">📌 NA PAUTA</span>';
+
+            var pauta = item['Pauta'] || 'Não';
+            var pEl = document.getElementById('modal-pauta');
+            pEl.innerText = pauta;
+            pEl.className = isOnPauta(item) ? 'font-bold text-red-600 text-sm mt-1' : 'text-gray-600 text-sm mt-1';
+
+            document.getElementById('modal-proximos').innerText = item['Próximos Eventos/Ações Esperadas'] || 'Sem informação';
+            document.getElementById('modal-interlocutores').innerText = item['Interlocutores Estratégicos (Relatores, Lideranças, Técnicos)'] || 'Não identificado';
+            document.getElementById('modal-ultima').innerText = item['Última Movimentação'] || '';
+
+            var pos = item['Posicionamento da FNP'] || '';
+            var posBox = document.getElementById('modal-posicionamento-box');
+            if (pos) { document.getElementById('modal-posicionamento').innerText = pos; posBox.classList.remove('hidden'); }
+            else { posBox.classList.add('hidden'); }
+
+            
+            var link = item['Link'] || '';
+            var linkBox = document.getElementById('modal-link-box');
+            if (link) {
+                document.getElementById('modal-link').href = link;
+                linkBox.classList.remove('hidden');
+            } else { linkBox.classList.add('hidden'); }
+
+            
+            var noticias = item._noticias || [];
+            var notBox = document.getElementById('modal-noticias-box');
+            var notEl = document.getElementById('modal-noticias');
+            notBox.classList.remove('hidden');
+            if (noticias.length > 0) {
+                notEl.innerHTML = noticias.map(function (n) {
+                    return '<a href="' + esc(n.link) + '" target="_blank" class="news-item p-3 rounded-lg border border-gray-100">' +
+                        '<div class="flex justify-between items-start gap-2">' +
+                        '<p class="text-sm text-gray-700 font-medium leading-snug flex-1">' + esc(n.titulo) + '</p>' +
+                        '<span class="text-xs text-gray-400 whitespace-nowrap">' + esc(String(n.data)) + '</span>' +
+                        '</div>' +
+                        '<p class="text-xs text-gray-400 mt-1">' + esc(n.fonte) + '</p>' +
+                        '</a>';
+                }).join('');
+            } else {
+                notEl.innerHTML = '<p class="text-xs text-gray-400 italic">Nenhuma notícia encontrada para esta proposição.</p>';
+            }
+
+            
+            var conselhos = item._conselhos || [];
+            var consBox = document.getElementById('modal-conselhos-box');
+            var consEl = document.getElementById('modal-conselhos');
+            if (conselhos.length > 0) {
+                consEl.innerHTML = conselhos.map(function (c) {
+                    return '<div class="p-3 rounded-lg border border-gray-100">' +
+                        '<div class="flex justify-between items-start gap-2">' +
+                        '<div class="flex-1">' +
+                        '<p class="text-sm text-gray-700 font-medium leading-snug">' + esc(c.titulo) + '</p>' +
+                        (c.propCitada ? '<p class="text-xs text-gray-500 mt-1">📋 Proposição citada: ' + esc(c.propCitada) + '</p>' : '') +
+                        '</div>' +
+                        '<span class="text-xs bg-purple-50 text-purple-700 px-2 py-0.5 rounded-full font-medium whitespace-nowrap">' + esc(c.entidade) + '</span>' +
+                        '</div>' +
+                        (c.link ? '<a href="' + esc(c.link) + '" target="_blank" class="text-xs text-fnp-blue hover:underline mt-1 inline-block">Ver fonte →</a>' : '') +
+                        '</div>';
+                }).join('');
+                consBox.classList.remove('hidden');
+            } else { consBox.classList.add('hidden'); }
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeModal() { modal.classList.add('hidden'); modal.classList.remove('flex'); }
+
+        
+        function esc(str) { var d = document.createElement('div'); d.appendChild(document.createTextNode(str || '')); return d.innerHTML; }
+        function truncate(s, n) { return s.length > n ? s.substring(0, n) + '...' : s; }
+        function getPrioClass(p) {
+            p = String(p).toLowerCase();
+            if (p.indexOf('alta') > -1) return 'tag-alta';
+            if (p.indexOf('media') > -1 || p.indexOf('média') > -1) return 'tag-media';
+            if (p.indexOf('baixa') > -1) return 'tag-baixa';
+            if (p.indexOf('vitoria') > -1 || p.indexOf('vitória') > -1) return 'tag-vitoria';
+            return 'bg-gray-100 text-gray-600';
+        }
+        function prioWeight(p) {
+            p = String(p || '').toLowerCase();
+            if (p.indexOf('alta') > -1) return 0;
+            if (p.indexOf('media') > -1 || p.indexOf('média') > -1) return 1;
+            if (p.indexOf('baixa') > -1) return 2;
+            return 3;
+        }
+
+        loadData();
+    </script>
+</body>
+
+</html>

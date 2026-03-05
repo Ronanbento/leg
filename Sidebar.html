@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <base target="_top">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Menu Lateral FNP</title>
+    <link rel="stylesheet" href="https://ssl.gstatic.com/docs/script/css/add-ons1.css">
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        }
+
+        .branding {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding-bottom: 15px;
+            margin-bottom: 15px;
+            border-bottom: 2px solid #1A4B8F;
+        }
+
+        .branding img {
+            height: 28px;
+            width: auto;
+        }
+
+        .branding span {
+            font-weight: bold;
+            font-size: 16px;
+            color: #1A4B8F;
+        }
+
+        .block {
+            margin-bottom: 12px;
+        }
+
+        .action {
+            width: 100%;
+            padding: 10px 12px;
+            background: #1A4B8F;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+            margin-bottom: 6px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: background 0.2s;
+        }
+
+        .action:hover {
+            background: #153e75;
+        }
+
+        .action:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .action-green {
+            background: #1E883E;
+        }
+
+        .action-green:hover {
+            background: #166d32;
+        }
+
+        #status {
+            margin-top: 12px;
+            font-size: 12px;
+            color: #666;
+            padding: 8px;
+            border-radius: 6px;
+            background: #f5f5f5;
+            min-height: 20px;
+        }
+
+        .info {
+            font-size: 12px;
+            color: #888;
+            line-height: 1.5;
+            margin-top: 12px;
+        }
+
+        .divider {
+            border-top: 1px solid #eee;
+            margin: 12px 0;
+        }
+
+        .fnp-search {
+            background: #f0f4f8;
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 12px;
+        }
+
+        .fnp-search h4 {
+            font-size: 13px;
+            font-weight: 700;
+            color: #1A4B8F;
+            margin: 0 0 8px 0;
+        }
+
+        .fnp-search input,
+        .fnp-search select {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 12px;
+            margin-bottom: 6px;
+            box-sizing: border-box;
+        }
+
+        .fnp-results {
+            max-height: 300px;
+            overflow-y: auto;
+            margin-top: 8px;
+        }
+
+        .fnp-result-item {
+            display: block;
+            padding: 8px;
+            background: white;
+            border: 1px solid #e5e7eb;
+            border-radius: 6px;
+            margin-bottom: 4px;
+            text-decoration: none;
+            font-size: 12px;
+            color: #333;
+            transition: background 0.15s;
+        }
+
+        .fnp-result-item:hover {
+            background: #eff6ff;
+        }
+
+        .fnp-result-date {
+            font-size: 10px;
+            color: #999;
+            margin-top: 2px;
+        }
+
+        .action-ia {
+            background: #7c3aed;
+        }
+
+        .action-ia:hover {
+            background: #6d28d9;
+        }
+
+        .hidden-el {
+            display: none;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="branding">
+        <img src="https://fnp.org.br/images/logo.png" alt="FNP" onerror="this.style.display='none'">
+        <span>Monitoramento FNP</span>
+    </div>
+
+    <div class="block">
+        <button class="action" onclick="runUpdate('all')" id="btn-all">🔄 Atualizar Tudo</button>
+        <div class="divider"></div>
+        <button class="action" onclick="runUpdate('prioridades')" id="btn-prio">📋 Prioridades</button>
+        <button class="action" onclick="runUpdate('noticias')" id="btn-news">📰 Notícias</button>
+        <button class="action" onclick="runUpdate('conselhos')" id="btn-cons">🏛️ Conselhos</button>
+        <button class="action action-ia" onclick="runUpdate('ia')" id="btn-ia">🤖 Análise
+            por IA</button>
+        <div id="status"></div>
+    </div>
+
+    <!-- BUSCA FNP -->
+    <div class="fnp-search">
+        <h4>🔍 Buscar Notícias FNP</h4>
+        <input type="text" id="fnp-keyword" placeholder="Palavra-chave (ex: reforma tributária)">
+        <select id="fnp-period" title="Período de busca">
+            <option value="">Qualquer período</option>
+            <option value="7">Última semana</option>
+            <option value="30">Último mês</option>
+            <option value="90">Últimos 3 meses</option>
+            <option value="180">Últimos 6 meses</option>
+            <option value="365">Último ano</option>
+        </select>
+        <button class="action action-green" onclick="searchFnp()" id="btn-fnp-search">🔍 Buscar no fnp.org.br</button>
+        <div id="fnp-results" class="fnp-results hidden-el"></div>
+    </div>
+
+    <div class="info">
+        <p>Este painel verifica as APIs da <b>Câmara</b> e <b>Senado</b>, atualiza status de tramitação, e busca
+            notícias de fontes brasileiras confiáveis.</p>
+        <p style="margin-top:8px; color: #b91c1c;"><b>⚠️ Colunas manuais</b> (Impacto, Posicionamento, Riscos, etc.)
+            <b>nunca são alteradas</b> pelo script.
+        </p>
+    </div>
+
+    <script>
+        function runUpdate(type) {
+            var msgs = {
+                'all': '🔄 Atualizando tudo (pode levar alguns minutos)...',
+                'prioridades': '📋 Atualizando Prioridades...',
+                'noticias': '📰 Atualizando Notícias...',
+                'conselhos': '🏛️ Atualizando Conselhos...',
+                'ia': '🤖 Rodando Análise por IA (Gemini)...'
+            };
+
+            var fns = {
+                'all': 'updateAll',
+                'prioridades': 'updateMonitoramento',
+                'noticias': 'updateNoticias',
+                'conselhos': 'updateConselhos',
+                'ia': 'processarIAEmLote'
+            };
+
+            var statusEl = document.getElementById('status');
+            statusEl.innerText = msgs[type] || 'Processando...';
+            statusEl.style.background = '#eff6ff';
+            statusEl.style.color = '#1A4B8F';
+
+            var btns = document.querySelectorAll('.action');
+            btns.forEach(function (b) { b.disabled = true; });
+
+            google.script.run
+                .withSuccessHandler(function () {
+                    statusEl.innerText = '✅ Concluído!';
+                    statusEl.style.background = '#f0fdf4';
+                    statusEl.style.color = '#16a34a';
+                    btns.forEach(function (b) { b.disabled = false; });
+                })
+                .withFailureHandler(function (err) {
+                    statusEl.innerText = '❌ Erro: ' + err.message;
+                    statusEl.style.background = '#fef2f2';
+                    statusEl.style.color = '#dc2626';
+                    btns.forEach(function (b) { b.disabled = false; });
+                })
+            [fns[type]]();
+        }
+
+        function searchFnp() {
+            var keyword = document.getElementById('fnp-keyword').value.trim();
+            if (!keyword) { alert('Digite uma palavra-chave'); return; }
+            var days = document.getElementById('fnp-period').value;
+            var resultsEl = document.getElementById('fnp-results');
+            resultsEl.style.display = 'block';
+            resultsEl.innerHTML = '<p style="color:#999;font-size:12px">Buscando...</p>';
+
+            document.getElementById('btn-fnp-search').disabled = true;
+
+            google.script.run
+                .withSuccessHandler(function (results) {
+                    document.getElementById('btn-fnp-search').disabled = false;
+                    if (!results || results.length === 0) {
+                        resultsEl.innerHTML = '<p style="color:#999;font-size:12px;font-style:italic">Nenhuma notícia encontrada.</p>';
+                        return;
+                    }
+                    // Filtra por período
+                    var filtered = results;
+                    if (days) {
+                        var cutoff = new Date();
+                        cutoff.setDate(cutoff.getDate() - parseInt(days));
+                        filtered = results.filter(function (r) {
+                            if (!r.pubDate) return true;
+                            var parts = r.pubDate.split('/');
+                            if (parts.length === 3) {
+                                var d = new Date(parts[2] + '-' + parts[1] + '-' + parts[0]);
+                                return !isNaN(d.getTime()) && d >= cutoff;
+                            }
+                            return true;
+                        });
+                    }
+                    // Ordena mais recente primeiro
+                    filtered.sort(function (a, b) {
+                        var pa = (a.pubDate || '').split('/'), pb = (b.pubDate || '').split('/');
+                        var da = pa.length === 3 ? new Date(pa[2] + '-' + pa[1] + '-' + pa[0]) : new Date(0);
+                        var db = pb.length === 3 ? new Date(pb[2] + '-' + pb[1] + '-' + pb[0]) : new Date(0);
+                        return db - da;
+                    });
+                    if (filtered.length === 0) {
+                        resultsEl.innerHTML = '<p style="color:#999;font-size:12px;font-style:italic">Nenhuma notícia no período selecionado.</p>';
+                        return;
+                    }
+                    resultsEl.innerHTML = filtered.map(function (n) {
+                        return '<a href="' + esc(n.link) + '" target="_blank" class="fnp-result-item">' +
+                            esc(n.title || n.titulo) +
+                            '<div class="fnp-result-date">' + esc(n.pubDate || '') + '</div>' +
+                            '</a>';
+                    }).join('');
+                })
+                .withFailureHandler(function (err) {
+                    document.getElementById('btn-fnp-search').disabled = false;
+                    resultsEl.innerHTML = '<p style="color:#dc2626;font-size:12px">Erro: ' + err.message + '</p>';
+                })
+                .searchFnpNews(keyword);
+        }
+
+        function esc(str) {
+            var div = document.createElement('div');
+            div.appendChild(document.createTextNode(str || ''));
+            return div.innerHTML;
+        }
+    </script>
+</body>
+
+</html>
